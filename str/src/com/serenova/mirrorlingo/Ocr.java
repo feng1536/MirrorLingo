@@ -112,46 +112,21 @@ public class Ocr {
                 + "M java=" + ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576) + "M)");
         ensure(lang);
         Logx.i("ocr", "init 完成");
-        List<Line> out = new ArrayList<>();
-        Bitmap input = bmp;
-        try {
-            input = enhance(bmp);
-        } catch (Throwable t) {
-            Logx.e("ocr", "预处理失败，用原图", t);
-            input = bmp;
+
+        List<Line> normal = recognizePass(bmp, exclude, false);
+        int totalConf = 0;
+        for (Line l : normal) totalConf += l.conf;
+        int avg = normal.isEmpty() ? 0 : totalConf / normal.size();
+        Logx.i("ocr", "正向识别 " + normal.size() + " 行 平均置信度 " + avg);
+
+        List<Line> result = normal;
+        // 行数少或置信度低时，说明灰度把文字和底色混在一起了，反过来再认一遍
+        if (normal.size() < 10 || avg < 55) {
+            List<Line> inverted = recognizePass(bmp, exclude, true);
+            Logx.i("ocr", "反向识别 " + inverted.size() + " 行");
+            result = merge(normal, inverted);
         }
-        api.setImage(input);
-        Logx.i("ocr", "setImage 完成");
-        // 新版库要先调用 getUTF8Text 触发识别，否则结果迭代器是空的
-        String whole = api.getUTF8Text();
-        Logx.i("ocr", "全文 " + (whole == null ? 0 : whole.length()) + " 字符");
-        ResultIterator it = api.getResultIterator();
-        if (it != null) {
-            it.begin();
-            int guard = 0;
-            do {
-                String text = TextUtil.clean(it.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE));
-                if (text.isEmpty() || TextUtil.isNoise(text)) continue;
-                int conf = (int) it.confidence(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE);
-                Rect box = it.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE);
-                if (box == null || box.width() < 6 || box.height() < 6) continue;
-                if (conf < 36) continue;
-                if (!looksLikeText(text)) continue;
-                if (isExcluded(box, exclude)) continue;
-                out.add(new Line(text, box, conf));
-                guard++;
-            } while (guard < 80 && it.next(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE));
-        }
-        if (out.isEmpty() && whole != null) {
-            for (String line : whole.split("\n")) {
-                String t2 = TextUtil.clean(line);
-                if (t2.isEmpty() || TextUtil.isNoise(t2)) continue;
-                out.add(new Line(t2, null, 80));
-            }
-        }
-        api.clear();
-        Logx.i("ocr", "迭代结束 原始 " + out.size() + " 行");
-        java.util.Collections.sort(out, new java.util.Comparator<Line>() {
+        java.util.Collections.sort(result, new java.util.Comparator<Line>() {
             @Override public int compare(Line a, Line b) {
                 if (a.box == null || b.box == null) return 0;
                 int ay = a.box.top / 12, by = b.box.top / 12;
@@ -159,6 +134,72 @@ public class Ocr {
                 return a.box.left - b.box.left;
             }
         });
+        Logx.i("ocr", "最终 " + result.size() + " 行");
+        return result;
+    }
+
+    private List<Line> recognizePass(Bitmap bmp, java.util.List<android.graphics.Rect> exclude, boolean invert) {
+        List<Line> out = new ArrayList<>();
+        Bitmap input = bmp;
+        try {
+            input = enhance(bmp, invert);
+        } catch (Throwable t) {
+            Logx.e("ocr", "预处理失败，用原图", t);
+            input = bmp;
+        }
+        try {
+            api.setImage(input);
+            String whole = api.getUTF8Text();
+            ResultIterator it = api.getResultIterator();
+            if (it != null) {
+                it.begin();
+                int guard = 0;
+                do {
+                    String text = TextUtil.clean(it.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE));
+                    if (text.isEmpty() || TextUtil.isNoise(text)) continue;
+                    int conf = (int) it.confidence(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE);
+                    Rect box = it.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE);
+                    if (box == null || box.width() < 6 || box.height() < 6) continue;
+                    if (conf < 36) continue;
+                    if (!looksLikeText(text)) continue;
+                    if (isExcluded(box, exclude)) continue;
+                    out.add(new Line(text, box, conf));
+                    guard++;
+                } while (guard < 80 && it.next(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE));
+            }
+            if (out.isEmpty() && whole != null) {
+                for (String line : whole.split("\n")) {
+                    String t2 = TextUtil.clean(line);
+                    if (t2.isEmpty() || TextUtil.isNoise(t2)) continue;
+                    out.add(new Line(t2, null, 80));
+                }
+            }
+            api.clear();
+        } finally {
+            if (input != bmp) input.recycle();
+        }
+        return out;
+    }
+
+    /** 合并两次识别结果：位置重叠的保留置信度更高的一条。 */
+    private static List<Line> merge(List<Line> a, List<Line> b) {
+        List<Line> out = new ArrayList<>(a);
+        for (Line line : b) {
+            boolean dup = false;
+            for (Line have : out) {
+                if (have.box == null || line.box == null) continue;
+                Rect inter = new Rect(have.box);
+                if (!inter.intersect(line.box)) continue;
+                long ia = (long) inter.width() * inter.height();
+                long minArea = Math.min((long) have.box.width() * have.box.height(),
+                        (long) line.box.width() * line.box.height());
+                if (minArea > 0 && ia * 100 / minArea > 55) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) out.add(line);
+        }
         return out;
     }
 
@@ -192,7 +233,7 @@ public class Ocr {
     }
 
     /** 灰度 + 2%~98% 对比度拉伸：屏幕文字和漫画对白都会更清楚。 */
-    private static Bitmap enhance(Bitmap src) {
+    private static Bitmap enhance(Bitmap src, boolean invert) {
         int w = src.getWidth(), h = src.getHeight();
         int step = Math.max(1, (int) Math.sqrt((double) w * h / 400000.0));
         int[] hist = new int[256];
@@ -232,6 +273,7 @@ public class Ocr {
                 int c = row[x];
                 int g = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000;
                 int v = lut[g];
+                if (invert) v = 255 - v;
                 row[x] = 0xFF000000 | (v << 16) | (v << 8) | v;
             }
             out.setPixels(row, 0, w, 0, y, w, 1);
