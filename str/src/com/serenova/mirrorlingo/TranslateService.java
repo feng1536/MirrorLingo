@@ -239,7 +239,7 @@ public class TranslateService extends Service implements Overlay.Callback {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Notification.Builder b = new Notification.Builder(this, "translate")
-                .setContentTitle("屏译正在运行")
+                .setContentTitle("镜译正在运行")
                 .setContentText("点悬浮气泡翻译当前屏幕，长按气泡打开菜单")
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentIntent(pi)

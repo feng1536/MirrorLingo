@@ -97,6 +97,10 @@ docs/DEVLOG.md               开发记录
 
 本项目仅供个人学习与翻译辅助使用。请勿用于批量汉化、二次分发受版权保护的作品；翻译内容与使用后果由使用者自行承担。
 
+## 版本规则
+
+版本号 **x.y.z**：x 正式版（大版本）、y 功能更新、z 小改动与优化。当前 `1.0.0`（versionCode 1）。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
+
 ## 开发记录
 
 版本演进、踩坑与测试记录见 [docs/DEVLOG.md](docs/DEVLOG.md)。

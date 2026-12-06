@@ -95,7 +95,7 @@ public final class Logx {
         String fromFile = readFile();
         String mem = dump();
         String text = "===== 文件日志 =====\n" + fromFile + "\n===== 本次运行 =====\n" + mem;
-        String name = "屏译-诊断日志.txt";
+        String name = "镜译-诊断日志.txt";
         if (Build.VERSION.SDK_INT >= 29) {
             ContentValues v = new ContentValues();
             v.put(MediaStore.Downloads.DISPLAY_NAME, name);

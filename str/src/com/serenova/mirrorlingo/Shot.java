@@ -15,7 +15,7 @@ import java.io.OutputStream;
 /** 把当前帧存到「下载」，用于排查译文位置不准的问题。 */
 public final class Shot {
 
-    private static final String NAME = "屏译-最新截图.jpg";
+    private static final String NAME = "镜译-最新截图.jpg";
 
     private Shot() {}
 

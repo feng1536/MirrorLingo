@@ -24,7 +24,7 @@ echo "== 2/6 aapt2 link =="
   -A "$SRC/assets" \
   --java "$OUT/gen" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 34 --version-name 5.0 \
+  --version-code 1 --version-name 1.0.0 \
   --auto-add-overlay
 
 echo "== 3/6 javac =="

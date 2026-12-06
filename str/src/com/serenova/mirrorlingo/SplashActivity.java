@@ -88,7 +88,7 @@ public class SplashActivity extends Activity {
         clp.gravity = Gravity.CENTER;
         root.addView(col, clp);
 
-        TextView footer = Ui.tv(this, "5.0", 11, 0xFF4D5769, false);
+        TextView footer = Ui.tv(this, "1.0.0", 11, 0xFF4D5769, false);
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         flp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
