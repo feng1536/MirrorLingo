@@ -55,6 +55,7 @@ public class TranslateService extends Service implements Overlay.Callback {
     private ExecutorService worker;
     private Overlay overlay;
     private Ocr ocr;
+    private PpOcr ppOcr;
 
     private MediaProjectionManager mpm;
     private MediaProjection projection;
@@ -573,15 +574,37 @@ public class TranslateService extends Service implements Overlay.Callback {
             @Override public void run() {
                 try {
                     String ocrPref = Prefs.ocrLang(TranslateService.this);
-                    List<Ocr.Line> lines;
-                    String src;
-                    if ("auto".equals(srcPref) && "auto".equals(ocrPref)) {
-                        Ocr.AutoResult ar = ocr.recognizeAuto(bmp, occ);
-                        lines = ar.lines;
-                        src = ar.src;
-                    } else {
-                        src = "auto".equals(srcPref) ? "en" : srcPref;
-                        lines = ocr.recognize(bmp, Ocr.modelFor(ocrPref, src), occ);
+                    List<Ocr.Line> lines = null;
+                    String src = "auto".equals(srcPref) ? "en" : srcPref;
+                    boolean ppWanted = "ppocr".equals(Prefs.ocrEngine(TranslateService.this))
+                            && ("auto".equals(srcPref) || "en".equals(srcPref) || "zh".equals(srcPref));
+                    if (ppWanted) {
+                        try {
+                            if (ppOcr == null) ppOcr = new PpOcr();
+                            ppOcr.init(TranslateService.this);
+                            lines = ppOcr.recognize(bmp);
+                            if (lines != null && !lines.isEmpty()) {
+                                StringBuilder join = new StringBuilder();
+                                for (Ocr.Line l : lines) join.append(l.text).append(' ');
+                                src = "auto".equals(srcPref)
+                                        ? TextUtil.detectScript(join.toString()) : srcPref;
+                            } else {
+                                lines = null;
+                            }
+                        } catch (Throwable t) {
+                            Logx.e("ppocr", "PP-OCR 失败，回退 Tesseract", t);
+                            lines = null;
+                        }
+                    }
+                    if (lines == null) {
+                        if ("auto".equals(srcPref) && "auto".equals(ocrPref)) {
+                            Ocr.AutoResult ar = ocr.recognizeAuto(bmp, occ);
+                            lines = ar.lines;
+                            src = ar.src;
+                        } else {
+                            src = "auto".equals(srcPref) ? "en" : srcPref;
+                            lines = ocr.recognize(bmp, Ocr.modelFor(ocrPref, src), occ);
+                        }
                     }
                     final List<Ocr.Line> found = filterBars(lines);
                     if (found.isEmpty()) {

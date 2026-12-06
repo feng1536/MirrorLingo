@@ -24,18 +24,18 @@ echo "== 2/6 aapt2 link =="
   -A "$SRC/assets" \
   --java "$OUT/gen" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 3 --version-name 1.1.0 \
+  --version-code 4 --version-name 1.2.0 \
   --auto-add-overlay
 
 echo "== 3/6 javac =="
 javac -source 8 -target 8 -encoding UTF-8 -nowarn \
-  -bootclasspath "$JAR" -classpath "$SRC/libs/tess4a.jar" \
+  -bootclasspath "$JAR" -classpath "$SRC/libs/tess4a.jar:$SRC/libs/ort.jar" \
   -d "$OUT/classes" \
   $(find "$OUT/gen" "$SRC/src" -name "*.java")
 
 echo "== 4/6 d8 =="
 "$BT/d8" --lib "$JAR" --release --min-api 26 --output "$OUT/dex" \
-  $(find "$OUT/classes" -name "*.class") "$SRC/libs/tess4a.jar"
+  $(find "$OUT/classes" -name "*.class") "$SRC/libs/tess4a.jar" "$SRC/libs/ort.jar"
 
 echo "== 5/6 package =="
 python3 - "$OUT" "$SRC" <<'PY'
@@ -47,12 +47,15 @@ with zipfile.ZipFile(base) as zi, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED
     for it in zi.infolist():
         zo.writestr(it, zi.read(it.filename))
     zo.write(os.path.join(out, "dex", "classes.dex"), "classes.dex")
+    so_dirs = [os.environ.get("SO_DIR", "/tmp/dl/tess4a-jni"),
+               os.environ.get("ORT_SO_DIR", "/tmp/ppocr/ort-jni")]
     for abi in ("arm64-v8a", "armeabi-v7a"):
-        d = os.path.join(os.environ.get("SO_DIR", "/tmp/dl/tess4a-jni"), abi)
-        if not os.path.isdir(d):
-            continue
-        for f in sorted(os.listdir(d)):
-            zo.write(os.path.join(d, f), "lib/%s/%s" % (abi, f))
+        for base in so_dirs:
+            d = os.path.join(base, abi)
+            if not os.path.isdir(d):
+                continue
+            for f in sorted(os.listdir(d)):
+                zo.write(os.path.join(d, f), "lib/%s/%s" % (abi, f))
 print("apk size", os.path.getsize(tmp))
 PY
 

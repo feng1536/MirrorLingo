@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     private Switch swInPlace;
     private Switch swComic;
     private Switch swPanel;
+    private Switch swPp;
     private EditText keyField;
     private EditText modelField;
     private EditText baseField;
@@ -111,7 +112,7 @@ public class MainActivity extends Activity {
         root.addView(buildOfflineCard(), top(dp(20)));
         root.addView(buildHelpCard(), top(dp(20)));
 
-        TextView footer = Ui.tv(this, "镜译 v1.1.0 · 作者 静元子SereNova · AI 合作开发 · 截屏只在本地处理，只有识别出的文字会发给你配置的翻译接口",
+        TextView footer = Ui.tv(this, "镜译 v1.2.0 · 作者 静元子SereNova · AI 合作开发 · 截屏只在本地处理，只有识别出的文字会发给你配置的翻译接口",
                 11, 0xFF5B6678, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(24), 0, 0);
@@ -418,6 +419,17 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rlp.topMargin = dp(10);
         card.addView(row, rlp);
+
+        card.addView(Ui.divider(this));
+        swPp = new Switch(this);
+        addSwitchRow(card, swPp, "PP-OCR 引擎",
+                "中文/英文用 PP-OCR（检测+识别，彩色气泡更稳）；关闭则用 Tesseract");
+        swPp.setChecked("ppocr".equals(Prefs.ocrEngine(this)));
+        swPp.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Prefs.ocrEngine(MainActivity.this, checked ? "ppocr" : "tess");
+            }
+        });
         return card;
     }
 
@@ -636,6 +648,7 @@ public class MainActivity extends Activity {
         if (swInPlace != null) swInPlace.setChecked(Prefs.inPlace(this));
         if (swComic != null) swComic.setChecked(Prefs.comicMode(this));
         if (swPanel != null) swPanel.setChecked(Prefs.showPanel(this));
+        if (swPp != null) swPp.setChecked("ppocr".equals(Prefs.ocrEngine(this)));
 
         boolean hasKey = !Prefs.key(this).isEmpty();
         if (Prefs.ENGINE_OFFLINE.equals(engine)) {

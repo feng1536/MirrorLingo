@@ -5,13 +5,13 @@
 
 **作者：静元子SereNova · AI 合作开发**
 
-`Android 8.0+` · `无 Root` · `18 MB` · `MIT License`
+`Android 8.0+` · `无 Root` · `43 MB` · `MIT License`
 
 ---
 
 ## 功能
 
-- **屏幕截屏翻译**：MediaProjection 抓屏 + Tesseract OCR，译文直接覆盖在原文位置
+- **屏幕截屏翻译**：MediaProjection 抓屏，PP-OCR（中文/英文）或 Tesseract 识别，译文直接覆盖在原文位置
 - **漫画模式**：把同一气泡/段落里的 OCR 行合并成对话块，整段翻译、整块排版
 - **颜色区域定框**：按文字四周底色做区域生长，找出气泡/文字块范围；找不到时退回按字号定框
 - **多语种**：英 / 中 / 日 / 韩 / 法 / 德 / 西 / 俄，源语言与目标语言独立选择
@@ -87,6 +87,8 @@ docs/DEVLOG.md               开发记录
 ## 开源许可与致谢
 
 - 本项目代码：MIT（见 [LICENSE](LICENSE)）
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime)：MIT（PP-OCR 推理）
+- [PaddleOCR / PP-OCR](https://github.com/PaddlePaddle/PaddleOCR)：Apache-2.0（检测/识别模型）
 - [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android)：Apache-2.0
 - [Tesseract / tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)：Apache-2.0
 - [ECDICT](https://github.com/skywind3000/ECDICT)：MIT
@@ -99,7 +101,7 @@ docs/DEVLOG.md               开发记录
 
 ## 版本规则
 
-版本号 **x.y.z**：x 正式版（大版本）、y 功能更新、z 小改动与优化。当前 `1.1.0`（versionCode 3）。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
+版本号 **x.y.z**：x 正式版（大版本）、y 功能更新、z 小改动与优化。当前 `1.2.0`（versionCode 4）。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
 
 ## 开发记录
 

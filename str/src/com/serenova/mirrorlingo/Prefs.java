@@ -98,6 +98,10 @@ public final class Prefs {
         sp(c).edit().putFloat("boxAlpha", Math.max(0f, Math.min(1f, v))).apply();
     }
 
+    /** OCR 引擎：ppocr / tess */
+    public static String ocrEngine(Context c) { return sp(c).getString("ocrEngine", "ppocr"); }
+    public static void ocrEngine(Context c, String v) { sp(c).edit().putString("ocrEngine", v).apply(); }
+
     /** 是否显示底部原文/译文结果面板（默认关，只保留原位译文）。 */
     public static boolean showPanel(Context c) { return sp(c).getBoolean("panel", false); }
     public static void showPanel(Context c, boolean v) { sp(c).edit().putBoolean("panel", v).apply(); }
