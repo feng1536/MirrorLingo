@@ -576,12 +576,13 @@ public class TranslateService extends Service implements Overlay.Callback {
                     String ocrPref = Prefs.ocrLang(TranslateService.this);
                     List<Ocr.Line> lines = null;
                     String src = "auto".equals(srcPref) ? "en" : srcPref;
+                    PpOcr.Pack ppPack = PpOcr.packForSource("auto".equals(srcPref) ? "zh" : srcPref);
                     boolean ppWanted = "ppocr".equals(Prefs.ocrEngine(TranslateService.this))
-                            && ("auto".equals(srcPref) || "en".equals(srcPref) || "zh".equals(srcPref));
+                            && PpOcr.hasPack(TranslateService.this, ppPack.code);
                     if (ppWanted) {
                         try {
                             if (ppOcr == null) ppOcr = new PpOcr();
-                            ppOcr.init(TranslateService.this);
+                            ppOcr.init(TranslateService.this, ppPack.code);
                             lines = ppOcr.recognize(bmp);
                             if (lines != null && !lines.isEmpty()) {
                                 StringBuilder join = new StringBuilder();

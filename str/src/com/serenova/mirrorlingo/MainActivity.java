@@ -107,12 +107,13 @@ public class MainActivity extends Activity {
         root.addView(buildStatusCard(), top(dp(16)));
         root.addView(buildStartCard(), top(dp(14)));
         root.addView(buildEngineCard(), top(dp(20)));
+        root.addView(buildPpPacksCard(), top(dp(20)));
         root.addView(buildDsCard(), top(dp(20)));
         root.addView(buildCaptureCard(), top(dp(20)));
         root.addView(buildOfflineCard(), top(dp(20)));
         root.addView(buildHelpCard(), top(dp(20)));
 
-        TextView footer = Ui.tv(this, "镜译 v1.2.0 · 作者 静元子SereNova · AI 合作开发 · 截屏只在本地处理，只有识别出的文字会发给你配置的翻译接口",
+        TextView footer = Ui.tv(this, "镜译 v1.3.0 · 作者 静元子SereNova · AI 合作开发 · 截屏只在本地处理，只有识别出的文字会发给你配置的翻译接口",
                 11, 0xFF5B6678, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(24), 0, 0);
@@ -283,6 +284,75 @@ public class MainActivity extends Activity {
         }
         hs.addView(row);
         card.addView(hs);
+    }
+
+    private View buildPpPacksCard() {
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.tv(this, "PP-OCR 语言包", 12, Ui.DIM, true));
+        TextView hint = Ui.tv(this, "中英文已内置；其它语言按需下载识别模型，下载后自动使用", 11, Ui.DIM, false);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hp.topMargin = dp(6);
+        card.addView(hint, hp);
+        for (final PpOcr.Pack p : PpOcr.packs().values()) {
+            if (p.bundled) continue;
+            LinearLayout row = Ui.row(this);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rp.topMargin = dp(10);
+            TextView name = Ui.tv(this, p.label + " · " + p.sizeMb + "MB", 13, Ui.TEXT, true);
+            row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            final TextView status = Ui.tv(this, PpOcr.hasPack(this, p.code) ? "已安装" : "未安装",
+                    11, PpOcr.hasPack(this, p.code) ? Ui.GREEN : Ui.DIM, false);
+            row.addView(status);
+            final TextView btn = Ui.chip(this, PpOcr.hasPack(this, p.code) ? "已装" : "下载");
+            btn.setPadding(dp(12), dp(6), dp(12), dp(6));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+            bp.leftMargin = dp(8);
+            row.addView(btn, bp);
+            card.addView(row, rp);
+            final TextView fstatus = status;
+            final TextView fbtn = btn;
+            btn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (PpOcr.hasPack(MainActivity.this, p.code)) {
+                        Toast.makeText(MainActivity.this, "「" + p.label + "」已安装", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    fbtn.setEnabled(false);
+                    fbtn.setText("下载中");
+                    fstatus.setText("准备中");
+                    new Thread(new Runnable() {
+                        @Override public void run() {
+                            PpOcr.download(MainActivity.this, p.code, new PpOcr.DownloadListener() {
+                                @Override public void progress(final int percent, final boolean done, final String error) {
+                                    runOnUiThread(new Runnable() {
+                                        @Override public void run() {
+                                            if (!done) {
+                                                fstatus.setText(percent + "%");
+                                                return;
+                                            }
+                                            fbtn.setEnabled(true);
+                                            if (error == null && PpOcr.hasPack(MainActivity.this, p.code)) {
+                                                fbtn.setText("已装");
+                                                fstatus.setText("已安装");
+                                                Toast.makeText(MainActivity.this, "「" + p.label + "」下载完成", Toast.LENGTH_SHORT).show();
+                                            } else {
+                                                fbtn.setText("重试");
+                                                fstatus.setText("失败");
+                                                Toast.makeText(MainActivity.this, "下载失败：" + error, Toast.LENGTH_LONG).show();
+                                            }
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                    }).start();
+                }
+            });
+        }
+        return card;
     }
 
     private View buildDsCard() {

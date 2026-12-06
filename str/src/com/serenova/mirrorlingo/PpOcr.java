@@ -9,11 +9,14 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,13 +25,108 @@ import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
 
 /**
- * PP-OCR（PaddleOCR 移动端）引擎：DBNet 检测 + CTC 识别。
- * 目前内置中文模型（同时覆盖英文），其它语种由 Tesseract 兜底。
+ * PP-OCR 引擎：DBNet 检测 + CTC 识别。
+ * 检测模型共用；识别模型按语言加载，日语/韩语/拉丁/西里尔可在设置里按需下载。
  */
 public class PpOcr {
 
     private static final String DIR = "ppocr";
-    private static final String[] ASSETS = {"det.onnx", "rec_ch.onnx", "ppocr_keys_v1.txt"};
+    private static final String BASE = "https://modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/";
+
+    public static final class Pack {
+        public final String code;
+        public final String label;
+        public final String recFile;
+        public final String keyFile;
+        public final String url;
+        public final int sizeMb;
+        public final boolean bundled;
+
+        Pack(String code, String label, String recFile, String keyFile, String url, int sizeMb, boolean bundled) {
+            this.code = code; this.label = label; this.recFile = recFile;
+            this.keyFile = keyFile; this.url = url; this.sizeMb = sizeMb; this.bundled = bundled;
+        }
+    }
+
+    private static final Map<String, Pack> PACKS = new LinkedHashMap<>();
+    static {
+        PACKS.put("ch", new Pack("ch", "中文/英文", "rec_ch.onnx", "ppocr_keys_v1.txt", null, 11, true));
+        PACKS.put("ja", new Pack("ja", "日语", "rec_ja.onnx", "dict/japan_dict.txt",
+                "PP-OCRv4/rec/japan_PP-OCRv4_rec_mobile.onnx", 9, false));
+        PACKS.put("ko", new Pack("ko", "韩语", "rec_ko.onnx", "dict/korean_dict.txt",
+                "PP-OCRv4/rec/korean_PP-OCRv4_rec_mobile.onnx", 23, false));
+        PACKS.put("latin", new Pack("latin", "拉丁语系（法/德/西等）", "rec_latin.onnx", "dict/latin_dict.txt",
+                "PP-OCRv4/rec/latin_PP-OCRv3_rec_mobile.onnx", 9, false));
+        PACKS.put("cyrillic", new Pack("cyrillic", "西里尔（俄语等）", "rec_cyrillic.onnx", "dict/cyrillic_dict.txt",
+                "PP-OCRv4/rec/cyrillic_PP-OCRv3_rec_mobile.onnx", 9, false));
+    }
+
+    public static Pack packForSource(String src) {
+        switch (src == null ? "" : src) {
+            case "ja": return PACKS.get("ja");
+            case "ko": return PACKS.get("ko");
+            case "fr": case "de": case "es": return PACKS.get("latin");
+            case "ru": return PACKS.get("cyrillic");
+            case "zh": case "en": default: return PACKS.get("ch");
+        }
+    }
+
+    public static Map<String, Pack> packs() { return PACKS; }
+
+    public static File packFile(Context ctx, Pack p) { return new File(new File(ctx.getFilesDir(), DIR), p.recFile); }
+
+    public static boolean hasPack(Context ctx, String code) {
+        Pack p = PACKS.get(code);
+        if (p == null) return false;
+        if (p.bundled) return true;
+        File f = packFile(ctx, p);
+        return f.exists() && f.length() > 1000000;
+    }
+
+    public interface DownloadListener { void progress(int percent, boolean done, String error); }
+
+    /** 下载某个语言的识别模型；回调是后台线程。 */
+    public static void download(Context ctx, String code, DownloadListener l) {
+        Pack p = PACKS.get(code);
+        if (p == null || p.bundled) { l.progress(100, true, null); return; }
+        File dir = new File(ctx.getFilesDir(), DIR);
+        if (!dir.exists() && !dir.mkdirs()) { l.progress(0, true, "无法创建目录"); return; }
+        File tmp = new File(dir, p.recFile + ".tmp");
+        File dst = packFile(ctx, p);
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(BASE + p.url).openConnection();
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(60000);
+            conn.setRequestProperty("User-Agent", "MirrorLingo");
+            int total = conn.getContentLength();
+            InputStream in = conn.getInputStream();
+            OutputStream out = new FileOutputStream(tmp);
+            byte[] buf = new byte[128 * 1024];
+            long got = 0;
+            int n;
+            int last = -1;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                got += n;
+                if (total > 0) {
+                    int pc = (int) (got * 100 / total);
+                    if (pc >= last + 10) { last = pc; l.progress(pc, false, null); }
+                }
+            }
+            out.close();
+            in.close();
+            if (tmp.length() < 1000000) throw new Exception("下载不完整");
+            if (dst.exists()) dst.delete();
+            if (!tmp.renameTo(dst)) throw new Exception("保存失败");
+            l.progress(100, true, null);
+        } catch (Exception e) {
+            if (tmp.exists()) tmp.delete();
+            l.progress(0, true, e.getMessage() == null ? e.toString() : e.getMessage());
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
 
     private OrtEnvironment env;
     private OrtSession det;
@@ -36,36 +134,42 @@ public class PpOcr {
     private String[] keys;
     private String detInputName;
     private String recInputName;
+    private String loadedPack;
     private boolean ready;
 
-    public synchronized void init(Context ctx) throws Exception {
-        if (ready) return;
+    public synchronized void init(Context ctx, String packCode) throws Exception {
+        Pack pack = PACKS.get(packCode);
+        if (pack == null) pack = PACKS.get("ch");
+        if (!hasPack(ctx, pack.code)) throw new Exception("未下载「" + pack.label + "」识别模型");
+        if (ready && pack.code.equals(loadedPack)) return;
         long t0 = System.currentTimeMillis();
         File dir = new File(ctx.getFilesDir(), DIR);
         if (!dir.exists() && !dir.mkdirs()) throw new Exception("无法创建模型目录");
-        for (String name : ASSETS) {
-            File f = new File(dir, name);
-            if (f.exists() && f.length() > 1024) continue;
-            InputStream in = ctx.getAssets().open(DIR + "/" + name);
-            OutputStream out = new FileOutputStream(f);
-            byte[] buf = new byte[64 * 1024];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            out.close();
-            in.close();
-        }
-        keys = readKeys(new File(dir, "ppocr_keys_v1.txt"));
-        env = OrtEnvironment.getEnvironment();
+        copyAsset(ctx, "ppocr/det.onnx", new File(dir, "det.onnx"));
+        copyAsset(ctx, "ppocr/ppocr_keys_v1.txt", new File(dir, "ppocr_keys_v1.txt"));
+        copyAsset(ctx, "ppocr/dict/japan_dict.txt", new File(dir, "dict/japan_dict.txt"));
+        copyAsset(ctx, "ppocr/dict/korean_dict.txt", new File(dir, "dict/korean_dict.txt"));
+        copyAsset(ctx, "ppocr/dict/latin_dict.txt", new File(dir, "dict/latin_dict.txt"));
+        copyAsset(ctx, "ppocr/dict/cyrillic_dict.txt", new File(dir, "dict/cyrillic_dict.txt"));
+        if (pack.bundled) copyAsset(ctx, "ppocr/" + pack.recFile, new File(dir, pack.recFile));
+
+        keys = readKeys(new File(dir, pack.keyFile));
+        if (env == null) env = OrtEnvironment.getEnvironment();
         OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
         opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
         int threads = Math.min(4, Math.max(1, Runtime.getRuntime().availableProcessors() - 1));
         opts.setIntraOpNumThreads(threads);
-        det = env.createSession(new File(dir, "det.onnx").getAbsolutePath(), opts);
-        rec = env.createSession(new File(dir, "rec_ch.onnx").getAbsolutePath(), opts);
-        detInputName = det.getInputNames().iterator().next();
+        if (det == null) {
+            det = env.createSession(new File(dir, "det.onnx").getAbsolutePath(), opts);
+            detInputName = det.getInputNames().iterator().next();
+        }
+        if (rec != null) { rec.close(); rec = null; }
+        rec = env.createSession(new File(dir, pack.recFile).getAbsolutePath(), opts);
         recInputName = rec.getInputNames().iterator().next();
+        loadedPack = pack.code;
         ready = true;
-        Logx.i("ppocr", "初始化完成 " + (System.currentTimeMillis() - t0) + "ms keys=" + keys.length);
+        Logx.i("ppocr", "初始化 " + pack.code + " 完成 " + (System.currentTimeMillis() - t0)
+                + "ms keys=" + keys.length);
     }
 
     public boolean isReady() { return ready; }
@@ -113,7 +217,7 @@ public class PpOcr {
             data[2 * area + i] = (Color.blue(c) / 255f - 0.406f) / 0.225f;
         }
         long[] shape = {1, 3, dh, dw};
-        List<Rect> out = new ArrayList<>();
+        List<Rect> out;
         try (OnnxTensor input = OnnxTensor.createTensor(env, FloatBuffer.wrap(data), shape)) {
             Map<String, OnnxTensor> feed = new HashMap<>();
             feed.put(detInputName, input);
@@ -125,14 +229,11 @@ public class PpOcr {
         return out;
     }
 
-    /** 简化版 DB 后处理：阈值 + 连通域 + 外接框 + 外扩。 */
     private List<Rect> dbPostProcess(float[][] prob, int dw, int dh, int ow, int oh) {
         float thresh = 0.3f;
         boolean[] mask = new boolean[dw * dh];
         for (int y = 0; y < dh; y++) {
-            for (int x = 0; x < dw; x++) {
-                mask[y * dw + x] = prob[y][x] > thresh;
-            }
+            for (int x = 0; x < dw; x++) mask[y * dw + x] = prob[y][x] > thresh;
         }
         boolean[] seen = new boolean[dw * dh];
         int[] queue = new int[dw * dh];
@@ -159,10 +260,7 @@ public class PpOcr {
                         int nx = x + dx, ny = y + dy;
                         if (nx < 0 || ny < 0 || nx >= dw || ny >= dh) continue;
                         int ni = ny * dw + nx;
-                        if (mask[ni] && !seen[ni]) {
-                            seen[ni] = true;
-                            queue[tail++] = ni;
-                        }
+                        if (mask[ni] && !seen[ni]) { seen[ni] = true; queue[tail++] = ni; }
                     }
                 }
                 if (count > 200000) break;
@@ -180,7 +278,6 @@ public class PpOcr {
             if (r - l < 8 || b - t < 8) continue;
             boxes.add(new Rect(l, t, r, b));
         }
-        // 合并高度重叠且水平相邻的碎片
         List<Rect> merged = new ArrayList<>();
         for (Rect r : boxes) {
             Rect hit = null;
@@ -208,7 +305,7 @@ public class PpOcr {
         if (scaled != crop) crop.recycle();
         int[] px = new int[w * 48];
         scaled.getPixels(px, 0, w, 0, 0, w, 48);
-        if (scaled != bmp) scaled.recycle();
+        scaled.recycle();
 
         int area = w * 48;
         float[] data = new float[3 * area];
@@ -228,8 +325,7 @@ public class PpOcr {
                 float[][][] out = (float[][][]) result.get(0).getValue();
                 StringBuilder sb = new StringBuilder();
                 float sum = 0;
-                int count = 0;
-                int prev = -1;
+                int count = 0, prev = -1;
                 for (int t = 0; t < out[0].length; t++) {
                     float[] row = out[0][t];
                     int best = 0;
@@ -253,15 +349,25 @@ public class PpOcr {
         return new Ocr.Line(text.trim(), new Rect(box), (int) (conf * 100));
     }
 
+    private static void copyAsset(Context ctx, String name, File dst) throws Exception {
+        if (dst.exists() && dst.length() > 1024) return;
+        File parent = dst.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) throw new Exception("无法创建目录");
+        InputStream in = ctx.getAssets().open(name);
+        OutputStream out = new FileOutputStream(dst);
+        byte[] buf = new byte[64 * 1024];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        out.close();
+        in.close();
+    }
+
     private static String[] readKeys(File f) throws Exception {
         java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
                 new java.io.FileInputStream(f), "UTF-8"));
         List<String> list = new ArrayList<>();
         String line;
-        while ((line = r.readLine()) != null) {
-            if (line.isEmpty()) list.add(" ");
-            else list.add(line);
-        }
+        while ((line = r.readLine()) != null) list.add(line.isEmpty() ? " " : line);
         r.close();
         return list.toArray(new String[0]);
     }
@@ -269,8 +375,6 @@ public class PpOcr {
     public synchronized void close() {
         try { if (det != null) det.close(); } catch (Exception ignored) {}
         try { if (rec != null) rec.close(); } catch (Exception ignored) {}
-        det = null;
-        rec = null;
-        ready = false;
+        det = null; rec = null; ready = false; loadedPack = null;
     }
 }
