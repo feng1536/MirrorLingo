@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 镜面/屏幕外框 -->
+    <path
+        android:pathData="M34,30 H74 A10,10 0 0 1 84,40 V68 A10,10 0 0 1 74,78 H34 A10,10 0 0 1 24,68 V40 A10,10 0 0 1 34,30 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:fillColor="#00000000" />
+    <!-- 镜面高光 -->
+    <path
+        android:pathData="M36,72 L64,44"
+        android:strokeColor="#FF4C8DFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <!-- 文字行 -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,42 h34 v4.6 h-34 z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,52 h22 v4.6 h-22 z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,62 h28 v4.6 h-28 z" />
+    <!-- 角落取景框 -->
+    <path android:pathData="M24,22 h10" android:strokeColor="#FF4C8DFF" android:strokeWidth="4" android:strokeLineCap="round" />
+    <path android:pathData="M84,22 h-10" android:strokeColor="#FF4C8DFF" android:strokeWidth="4" android:strokeLineCap="round" />
+    <path android:pathData="M24,86 h10" android:strokeColor="#FF4C8DFF" android:strokeWidth="4" android:strokeLineCap="round" />
+    <path android:pathData="M84,86 h-10" android:strokeColor="#FF4C8DFF" android:strokeWidth="4" android:strokeLineCap="round" />
+</vector>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF0B0E13</color>
+    <color name="card">#FF151A22</color>
+    <color name="accent">#FF3D7BFF</color>
+    <color name="text">#FFE9EEF7</color>
+    <color name="dim">#FF8B96A8</color>
+    <color name="icon_bg">#FF0E1B3D</color>
+</resources>
