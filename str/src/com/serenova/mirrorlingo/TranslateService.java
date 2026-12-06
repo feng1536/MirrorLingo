@@ -573,10 +573,15 @@ public class TranslateService extends Service implements Overlay.Callback {
             @Override public void run() {
                 try {
                     String ocrPref = Prefs.ocrLang(TranslateService.this);
-                    String model = Ocr.modelFor(ocrPref, srcPref);
-                    List<Ocr.Line> lines = ocr.recognize(bmp, model, occ);
-                    if (lines.isEmpty() && "auto".equals(srcPref)) {
-                        lines = ocr.recognize(bmp, "chi_sim+eng", occ);
+                    List<Ocr.Line> lines;
+                    String src;
+                    if ("auto".equals(srcPref) && "auto".equals(ocrPref)) {
+                        Ocr.AutoResult ar = ocr.recognizeAuto(bmp, occ);
+                        lines = ar.lines;
+                        src = ar.src;
+                    } else {
+                        src = "auto".equals(srcPref) ? "en" : srcPref;
+                        lines = ocr.recognize(bmp, Ocr.modelFor(ocrPref, src), occ);
                     }
                     final List<Ocr.Line> found = filterBars(lines);
                     if (found.isEmpty()) {
@@ -598,8 +603,6 @@ public class TranslateService extends Service implements Overlay.Callback {
 
                     StringBuilder all = new StringBuilder();
                     for (Ocr.Line l : found) all.append(l.text).append('\n');
-                    String src = "auto".equals(srcPref)
-                            ? TextUtil.detectSource(all.toString()) : srcPref;
                     String dir = src + "-" + dstPref;
                     Logx.i("ocr", "识别 " + found.size() + " 行，方向 " + dir
                             + " cjk=" + String.format(java.util.Locale.CHINA, "%.2f", TextUtil.cjkRatio(all.toString()))

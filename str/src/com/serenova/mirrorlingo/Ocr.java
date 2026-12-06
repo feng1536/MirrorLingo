@@ -101,6 +101,63 @@ public class Ocr {
         return modelFor(ocrPref, "auto");
     }
 
+    public static class AutoResult {
+        public List<Line> lines = new ArrayList<>();
+        public String src = "en";
+    }
+
+    /** 自动识别：先按中英混合认，再按脚本/置信度决定是否换日韩俄模型重试。 */
+    public synchronized AutoResult recognizeAuto(Bitmap bmp, java.util.List<android.graphics.Rect> exclude) throws Exception {
+        AutoResult r = new AutoResult();
+        List<Line> base = recognize(bmp, "chi_sim+eng", exclude);
+        String src = TextUtil.detectScript(joinText(base));
+        int baseScore = score(base);
+        Logx.i("ocr", "auto 脚本判断 " + src + " score=" + baseScore);
+
+        if ("ja".equals(src) || "ko".equals(src) || "ru".equals(src)) {
+            List<Line> alt = recognize(bmp, modelFor(null, src), exclude);
+            if (score(alt) >= baseScore) {
+                r.lines = alt;
+                r.src = src;
+                return r;
+            }
+        }
+        // 中文模型可能把日文/韩文误当成汉字，置信度低时用日/韩模型再试
+        if (baseScore == 0 || avgConf(base) < 58) {
+            List<Line> ja = recognize(bmp, "jpn", exclude);
+            if (score(ja) > baseScore * 1.15) {
+                List<Line> ko = recognize(bmp, "kor", exclude);
+                if (score(ko) > score(ja)) {
+                    r.lines = ko; r.src = "ko"; return r;
+                }
+                r.lines = ja; r.src = "ja"; return r;
+            }
+        }
+        r.lines = base;
+        r.src = src;
+        return r;
+    }
+
+    private static String joinText(List<Line> lines) {
+        StringBuilder sb = new StringBuilder();
+        for (Line l : lines) sb.append(l.text).append(' ');
+        return sb.toString();
+    }
+
+    private static int score(List<Line> lines) {
+        if (lines.isEmpty()) return 0;
+        int total = 0;
+        for (Line l : lines) total += l.conf;
+        return lines.size() * (total / lines.size());
+    }
+
+    private static int avgConf(List<Line> lines) {
+        if (lines.isEmpty()) return 0;
+        int total = 0;
+        for (Line l : lines) total += l.conf;
+        return total / lines.size();
+    }
+
     public synchronized List<Line> recognize(Bitmap bmp, String lang) throws Exception {
         return recognize(bmp, lang, null);
     }

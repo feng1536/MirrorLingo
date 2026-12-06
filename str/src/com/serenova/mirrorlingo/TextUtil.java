@@ -39,6 +39,24 @@ public final class TextUtil {
         return cjk >= latin ? "zh-en" : "en-zh";
     }
 
+    /** 按文字脚本判断源语言：ja / ko / ru / zh / en。 */
+    public static String detectScript(String text) {
+        if (text == null) return "en";
+        int kana = 0, hangul = 0, cyr = 0, cjk = 0, latin = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= 0x3040 && c <= 0x30FF)) kana++;
+            else if ((c >= 0xAC00 && c <= 0xD7AF) || (c >= 0x1100 && c <= 0x11FF)) hangul++;
+            else if (c >= 0x0400 && c <= 0x04FF) cyr++;
+            else if (isCjk(c)) cjk++;
+            else if (Character.isLetter(c)) latin++;
+        }
+        if (kana > 2) return "ja";
+        if (hangul > 2) return "ko";
+        if (cyr > 2 && cyr >= cjk && cyr * 2 >= latin) return "ru";
+        return cjk >= latin ? "zh" : "en";
+    }
+
     /** 只判断源语言是中文还是英文（用于 auto 模式）。 */
     public static String detectSource(String text) {
         if (text == null) return "en";

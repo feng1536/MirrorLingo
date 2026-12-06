@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         root.addView(buildOfflineCard(), top(dp(20)));
         root.addView(buildHelpCard(), top(dp(20)));
 
-        TextView footer = Ui.tv(this, "镜译 v1.0.1 · 作者 静元子SereNova · AI 合作开发 · 截屏只在本地处理，只有识别出的文字会发给你配置的翻译接口",
+        TextView footer = Ui.tv(this, "镜译 v1.1.0 · 作者 静元子SereNova · AI 合作开发 · 截屏只在本地处理，只有识别出的文字会发给你配置的翻译接口",
                 11, 0xFF5B6678, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(24), 0, 0);
