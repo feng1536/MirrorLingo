@@ -182,7 +182,7 @@ public class PpOcr {
         for (Rect box : boxes) {
             Ocr.Line line = recognizeBox(bmp, box);
             if (line != null && line.text != null && !line.text.trim().isEmpty()) lines.add(line);
-            if (lines.size() >= 40) break;
+            if (lines.size() >= 60) break;
         }
         Collections.sort(lines, new Comparator<Ocr.Line>() {
             @Override public int compare(Ocr.Line a, Ocr.Line b) {
@@ -230,7 +230,7 @@ public class PpOcr {
     }
 
     private List<Rect> dbPostProcess(float[][] prob, int dw, int dh, int ow, int oh) {
-        float thresh = 0.3f;
+        float thresh = 0.22f;
         boolean[] mask = new boolean[dw * dh];
         for (int y = 0; y < dh; y++) {
             for (int x = 0; x < dw; x++) mask[y * dw + x] = prob[y][x] > thresh;
@@ -265,17 +265,17 @@ public class PpOcr {
                 }
                 if (count > 200000) break;
             }
-            if (count < 8) continue;
-            if (sum / count < 0.45f) continue;
+            if (count < 5) continue;
+            if (sum / count < 0.35f) continue;
             int bw = maxX - minX + 1, bh = maxY - minY + 1;
-            if (bw < 6 || bh < 6) continue;
-            float padX = Math.max(3f, bw * 0.12f);
-            float padY = Math.max(3f, bh * 0.12f);
+            if (bw < 5 || bh < 5) continue;
+            float padX = Math.max(4f, bw * 0.22f);
+            float padY = Math.max(4f, bh * 0.22f);
             int l = (int) Math.max(0, (minX - padX) * sx);
             int t = (int) Math.max(0, (minY - padY) * sy);
             int r = (int) Math.min(ow, (maxX + 1 + padX) * sx);
             int b = (int) Math.min(oh, (maxY + 1 + padY) * sy);
-            if (r - l < 8 || b - t < 8) continue;
+            if (r - l < 6 || b - t < 6) continue;
             boxes.add(new Rect(l, t, r, b));
         }
         List<Rect> merged = new ArrayList<>();
@@ -299,7 +299,7 @@ public class PpOcr {
         int bw = box.width(), bh = box.height();
         if (bw < 6 || bh < 6) return null;
         int w = Math.max(16, Math.round(bw * 48f / bh));
-        w = Math.min(w, 320);
+        w = Math.min(w, 480);
         Bitmap crop = Bitmap.createBitmap(bmp, box.left, box.top, bw, bh);
         Bitmap scaled = Bitmap.createScaledBitmap(crop, w, 48, true);
         if (scaled != crop) crop.recycle();

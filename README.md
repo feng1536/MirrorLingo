@@ -101,7 +101,7 @@ docs/DEVLOG.md               开发记录
 
 ## 版本规则
 
-版本号 **x.y.z**：x 正式版（大版本）、y 功能更新、z 小改动与优化。当前 `1.3.0`（versionCode 5）。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
+版本号 **x.y.z**：x 正式版（大版本）、y 功能更新、z 小改动与优化。当前 `1.3.1`（versionCode 6）。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
 
 ## 开发记录
 
