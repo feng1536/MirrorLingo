@@ -99,7 +99,7 @@ public final class Prefs {
     }
 
     /** OCR 引擎：ppocr / tess */
-    public static String ocrEngine(Context c) { return sp(c).getString("ocrEngine", "ppocr"); }
+    public static String ocrEngine(Context c) { return sp(c).getString("ocrEngine", "auto"); }
     public static void ocrEngine(Context c, String v) { sp(c).edit().putString("ocrEngine", v).apply(); }
 
     /** 是否显示底部原文/译文结果面板（默认关，只保留原位译文）。 */

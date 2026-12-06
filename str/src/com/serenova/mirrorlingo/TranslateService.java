@@ -577,8 +577,11 @@ public class TranslateService extends Service implements Overlay.Callback {
                     List<Ocr.Line> lines = null;
                     String src = "auto".equals(srcPref) ? "en" : srcPref;
                     PpOcr.Pack ppPack = PpOcr.packForSource("auto".equals(srcPref) ? "zh" : srcPref);
-                    boolean ppWanted = "ppocr".equals(Prefs.ocrEngine(TranslateService.this))
-                            && PpOcr.hasPack(TranslateService.this, ppPack.code);
+                    String ocrEng = Prefs.ocrEngine(TranslateService.this);
+                    boolean ppWanted;
+                    if ("tess".equals(ocrEng)) ppWanted = false;
+                    else if ("ppocr".equals(ocrEng)) ppWanted = true;
+                    else ppWanted = PpOcr.hasPack(TranslateService.this, ppPack.code);
                     if (ppWanted) {
                         try {
                             if (ppOcr == null) ppOcr = new PpOcr();
@@ -598,7 +601,10 @@ public class TranslateService extends Service implements Overlay.Callback {
                         }
                     }
                     if (lines == null) {
-                        if ("auto".equals(srcPref) && "auto".equals(ocrPref)) {
+                        if ("vert".equals(ocrEng)) {
+                            lines = ocr.recognize(bmp, "jpn_vert+chi_sim_vert", occ, 5);
+                            src = "ja";
+                        } else if ("auto".equals(srcPref) && "auto".equals(ocrPref)) {
                             Ocr.AutoResult ar = ocr.recognizeAuto(bmp, occ);
                             lines = ar.lines;
                             src = ar.src;
@@ -641,7 +647,8 @@ public class TranslateService extends Service implements Overlay.Callback {
                         rects[i] = new int[]{l.box.left, l.box.top, l.box.right, l.box.bottom};
                         lineTexts[i] = TextUtil.truncate(l.text, 300);
                     }
-                    List<Blocks.Block> blocks = Prefs.comicMode(TranslateService.this)
+                    boolean vertMode = "vert".equals(ocrEng);
+                    List<Blocks.Block> blocks = (!vertMode && Prefs.comicMode(TranslateService.this))
                             ? Blocks.group(rects, lineTexts, bmpW, bmpH)
                             : Blocks.perLine(rects, lineTexts);
                     if (blocks.size() > 30) {

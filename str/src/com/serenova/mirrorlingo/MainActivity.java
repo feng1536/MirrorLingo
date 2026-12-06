@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     private TextView selfResult;
 
     private TextView[] engineChips;
+    private TextView[] ocrEngineChips = new TextView[3];
     private static final String[] SRC_CODES = {"auto", "en", "zh", "ja", "ko", "fr", "de", "es", "ru"};
     private static final String[] SRC_NAMES = {"自动", "英语", "中文", "日语", "韩语", "法语", "德语", "西班牙语", "俄语"};
     private static final String[] DST_CODES = {"zh", "en", "ja", "ko", "fr", "de", "es", "ru"};
@@ -64,7 +65,6 @@ public class MainActivity extends Activity {
     private Switch swInPlace;
     private Switch swComic;
     private Switch swPanel;
-    private Switch swPp;
     private EditText keyField;
     private EditText modelField;
     private EditText baseField;
@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
         root.addView(buildOfflineCard(), top(dp(20)));
         root.addView(buildHelpCard(), top(dp(20)));
 
-        TextView footer = Ui.tv(this, "镜译 v1.3.1 · 作者 静元子SereNova · AI 合作开发 · 截屏只在本地处理，只有识别出的文字会发给你配置的翻译接口",
+        TextView footer = Ui.tv(this, "镜译 v1.5.0 · 作者 静元子SereNova · AI 合作开发 · 截屏只在本地处理，只有识别出的文字会发给你配置的翻译接口",
                 11, 0xFF5B6678, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(24), 0, 0);
@@ -385,6 +385,25 @@ public class MainActivity extends Activity {
         modelField = Ui.field(this, "deepseek-chat");
         modelField.setText(Prefs.model(this));
         card.addView(modelField, top(dp(6)));
+        LinearLayout modelRow = Ui.row(this);
+        String[] modelPresets = {"deepseek-chat", "deepseek-reasoner"};
+        for (int i = 0; i < modelPresets.length; i++) {
+            final String m = modelPresets[i];
+            TextView chip = Ui.chip(this, m.equals("deepseek-chat") ? "chat（快）" : "reasoner（强）");
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(34), 1f);
+            if (i > 0) lp.leftMargin = dp(8);
+            lp.topMargin = dp(8);
+            chip.setGravity(Gravity.CENTER);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    modelField.setText(m);
+                    Prefs.model(MainActivity.this, m);
+                    Toast.makeText(MainActivity.this, "模型已切到 " + m, Toast.LENGTH_SHORT).show();
+                }
+            });
+            modelRow.addView(chip, lp);
+        }
+        card.addView(modelRow);
 
         card.addView(labelTop("接口地址"));
         baseField = Ui.field(this, "https://api.deepseek.com/chat/completions");
@@ -491,15 +510,28 @@ public class MainActivity extends Activity {
         card.addView(row, rlp);
 
         card.addView(Ui.divider(this));
-        swPp = new Switch(this);
-        addSwitchRow(card, swPp, "PP-OCR 引擎",
-                "中文/英文用 PP-OCR（检测+识别，彩色气泡更稳）；关闭则用 Tesseract");
-        swPp.setChecked("ppocr".equals(Prefs.ocrEngine(this)));
-        swPp.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
-                Prefs.ocrEngine(MainActivity.this, checked ? "ppocr" : "tess");
-            }
-        });
+        card.addView(Ui.tv(this, "识别引擎", 12, Ui.DIM, true));
+        LinearLayout engineRow = Ui.row(this);
+        String[] engineNames = {"自动", "PP-OCR", "Tesseract", "竖排"};
+        String[] engineVals = {"auto", "ppocr", "tess", "vert"};
+        ocrEngineChips = new TextView[4];
+        for (int i = 0; i < engineNames.length; i++) {
+            final String value = engineVals[i];
+            TextView chip = Ui.chip(this, engineNames[i]);
+            chip.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), 1f);
+            if (i > 0) lp.leftMargin = dp(8);
+            lp.topMargin = dp(8);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Prefs.ocrEngine(MainActivity.this, value);
+                    refreshStatus();
+                }
+            });
+            engineRow.addView(chip, lp);
+            ocrEngineChips[i] = chip;
+        }
+        card.addView(engineRow);
         return card;
     }
 
@@ -718,7 +750,11 @@ public class MainActivity extends Activity {
         if (swInPlace != null) swInPlace.setChecked(Prefs.inPlace(this));
         if (swComic != null) swComic.setChecked(Prefs.comicMode(this));
         if (swPanel != null) swPanel.setChecked(Prefs.showPanel(this));
-        if (swPp != null) swPp.setChecked("ppocr".equals(Prefs.ocrEngine(this)));
+        String eng = Prefs.ocrEngine(this);
+        String[] engineVals = {"auto", "ppocr", "tess", "vert"};
+        for (int i = 0; i < ocrEngineChips.length; i++) {
+            if (ocrEngineChips[i] != null) Ui.setChipSelected(ocrEngineChips[i], engineVals[i].equals(eng), Ui.ACCENT);
+        }
 
         boolean hasKey = !Prefs.key(this).isEmpty();
         if (Prefs.ENGINE_OFFLINE.equals(engine)) {

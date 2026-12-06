@@ -20,7 +20,7 @@ import java.util.List;
 public class Ocr {
 
     private static final String TAG = "Ocr";
-    public static final String[] LANGS = {"eng", "chi_sim", "jpn", "kor", "fra", "deu", "spa", "rus"};
+    public static final String[] LANGS = {"eng", "chi_sim", "jpn", "kor", "fra", "deu", "spa", "rus", "jpn_vert", "chi_sim_vert"};
 
     public static String modelFor(String ocrPref, String src) {
         if ("eng".equals(ocrPref)) return "eng";
@@ -164,11 +164,17 @@ public class Ocr {
 
     /** exclude 为需要跳过的区域（屏幕坐标系的矩形），用于排除自家悬浮窗。 */
     public synchronized List<Line> recognize(Bitmap bmp, String lang, java.util.List<android.graphics.Rect> exclude) throws Exception {
+        return recognize(bmp, lang, exclude, -1);
+    }
+
+    /** psm 大于 0 时覆盖页面分割模式（如竖排用 PSM_SINGLE_BLOCK_VERT_TEXT=5）。 */
+    public synchronized List<Line> recognize(Bitmap bmp, String lang, java.util.List<android.graphics.Rect> exclude, int psm) throws Exception {
         Logx.i("ocr", "开始 " + bmp.getWidth() + "x" + bmp.getHeight() + " lang=" + lang
                 + " mem(native=" + (android.os.Debug.getNativeHeapAllocatedSize() / 1048576)
                 + "M java=" + ((Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576) + "M)");
         ensure(lang);
-        Logx.i("ocr", "init 完成");
+        if (psm > 0) api.setPageSegMode(psm);
+        Logx.i("ocr", "init 完成 psm=" + psm);
 
         List<Line> normal = recognizePass(bmp, exclude, false);
         int totalConf = 0;
